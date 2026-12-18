@@ -26,7 +26,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-DEFAULT_MODEL = "intfloat/multilingual-e5-small"
+DEFAULT_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 CACHE_DIR = Path("~/.cache/fastembed").expanduser()
 EMB_CACHE_DIR = CACHE_DIR / "emb_cache"
 
@@ -230,14 +230,19 @@ def _setup_hf_env():
         os.environ["http_proxy"] = os.environ["HTTP_PROXY"]
 
 
+def _maybe_prefix(texts, model_name: str):
+    if "e5" in model_name.lower():
+        return [f"query: {t}" for t in texts]
+    return list(texts)
+
+
 def download_model(model_name: str = DEFAULT_MODEL, cache_dir: Path = CACHE_DIR):
     """Явная одноразовая загрузка ONNX-модели fastembed в ~/.cache/fastembed."""
     _setup_hf_env()
     from fastembed import TextEmbedding
     cache_dir.mkdir(parents=True, exist_ok=True)
     emb = TextEmbedding(model_name=model_name, cache_dir=str(cache_dir), providers=["CPUExecutionProvider"])
-    # Прогревочный вызов на 1 строке
-    list(emb.embed(["query: тестовая проверка загрузки модели"]))
+    list(emb.embed(_maybe_prefix(["тестовая проверка загрузки модели"], model_name)))
     return str(cache_dir)
 
 
@@ -250,8 +255,7 @@ def _embed_with_cache(emb, texts, cache_key: str, model_name: str):
         arr = np.load(str(npy_path))
         if arr.shape[0] == len(texts):
             return arr
-    # E5 требует префикс "query: " с обеих сторон для симметричного STS-сравнения
-    prefixed = [f"query: {t}" for t in texts]
+    prefixed = _maybe_prefix(texts, model_name)
     arr = np.asarray(list(emb.embed(prefixed)), dtype=np.float32)
     norms = np.linalg.norm(arr, axis=1, keepdims=True)
     arr = arr / np.maximum(norms, 1e-12)
@@ -265,7 +269,7 @@ def run_tier2_fastembed(
     ref_chunks,
     ref_sha: str,
     model_name: str = DEFAULT_MODEL,
-    threshold: float = 0.90,
+    threshold: float = 0.78,
     allow_download: bool = False,
     top_k: int = 8,
 ):
@@ -302,7 +306,7 @@ def run_tier2_fastembed(
         return [], "ok"
 
     ref_mat = _embed_with_cache(emb, ref_chunks, f"{ref_sha}_w200", model_name)
-    q_prefixed = [f"query: {ch}" for _, ch in q_items]
+    q_prefixed = _maybe_prefix([ch for _, ch in q_items], model_name)
     q_mat = np.asarray(list(emb.embed(q_prefixed)), dtype=np.float32)
     q_mat = q_mat / np.maximum(np.linalg.norm(q_mat, axis=1, keepdims=True), 1e-12)
 
@@ -317,7 +321,7 @@ def run_tier2_fastembed(
                 best_per_line[ln] = {
                     "line": ln,
                     "source": ref_label,
-                    "method": "fastembed_e5",
+                    "method": "fastembed_onnx",
                     "score": round(sc, 4),
                     "ref_preview": ref_chunks[ri][:140],
                 }

@@ -210,7 +210,7 @@ def main():
     pa.add_argument("--no-corpus-semantic", action="store_true", help="Run semantics only on dossiers (faster)")
     pa.add_argument("--allow-download", action="store_true")
     pa.add_argument("--tfidf-threshold", type=float, default=0.48)
-    pa.add_argument("--e5-threshold", type=float, default=0.90)
+    pa.add_argument("--e5-threshold", type=float, default=0.78)
     pa.add_argument("--show-outline", action="store_true")
     pa.add_argument("--no-lemma", action="store_true")
     pa.add_argument("--strict-lemma", action="store_true")
