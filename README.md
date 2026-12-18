@@ -1,9 +1,9 @@
-# Shcherbakov Transfer Pack
+# Антиплагиату нет
 
 ![Python 3.10 и выше](https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square)
 ![Engine v4.0](https://img.shields.io/badge/engine-v4.0-0A7E3B?style=flat-square)
 ![Tests 12/12](https://img.shields.io/badge/tests-12%2F12-0A7E3B?style=flat-square)
-![License Private](https://img.shields.io/badge/repo-private-4A5568?style=flat-square)
+![Repo Public](https://img.shields.io/badge/repo-public-0A7E3B?style=flat-square)
 
 Рабочий комплект для подготовки и локального аудита экономических научных статей в манере д.э.н., профессора Г. А. Щербакова. Репозиторий собирает в одном месте стилометрический профиль по 336-страничному корпусу работ, промпты шести специализированных субагентов, движок проверки `antiplagiat-ru-engine` версии 4.0 и две готовые статьи о стейблкоинах и цифровых валютах центральных банков.
 
@@ -48,8 +48,8 @@ flowchart LR
 Для базового режима и Tier 1 хватит Python 3.10 или новее (проверено на macOS с Python 3.12.13). Все зависимости описаны в `skills_ref/antiplagiat-ru-engine/requirements.txt`.
 
 ```bash
-git clone https://github.com/cubafed/shcherbakov-transfer-pack.git
-cd shcherbakov-transfer-pack
+git clone https://github.com/cubafed/antiplagiatu-net.git
+cd antiplagiatu-net
 git checkout feat/v4.0-full
 
 python3.12 -m venv .venv
@@ -169,7 +169,7 @@ bash scripts/sync_skill.sh
 ## Структура репозитория
 
 ```text
-shcherbakov_transfer_pack/
+antiplagiatu-net/
 ├── 00_TRANSFER_PROMPT.md        Стартовая инструкция для переноса агента
 ├── ALL_IN_ONE_PASTE.md          Сжатый вариант для вставки одним сообщением
 ├── agents/                      Системные промпты 6 субагентов
