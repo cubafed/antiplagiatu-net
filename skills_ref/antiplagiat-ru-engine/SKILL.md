@@ -9,12 +9,14 @@ description: >-
   analyzing an Antiplagiat PDF report, or auditing paraphrase and AI-detector risk.
 ---
 
-# Antiplagiat.ru / Antiplagiat.VUZ Engine (v3.1)
+# Antiplagiat.ru / Antiplagiat.VUZ Engine (v4.0)
 
 Honest academic quality, originality, and stylistic audit engine aligned with
 **Antiplagiat.ru / Antiplagiat.VUZ (2026)**. Never uses obfuscation (no homoglyphs,
 no zero-width characters, no hidden text, no synonymaizers) — the gate actively
 blocks all such tricks.
+
+Unified CLI (`scripts/run_engine.py`): `audit` (`.md`/`.docx`/`.pdf` + hidden-layer check + Tier 1 TF-IDF/EN↔RU anchors + optional Tier 2 `fastembed` E5 + `--style shcherbakov`), `repair` (1 or 2 PDFs via `--ai-pdf`, `--source-md`, `--dump-colors`, `--save-config`), `diff` (`diff_guard.py`), `blueprint` (`argument_blueprint.json` validator + Markdown renderer), and `download-model` (explicit one-time cache download to `~/.cache/fastembed`).
 
 For the full breakdown of Antiplagiat.ru modules, lemmatization, AI detector
 v.1.9.2 highlights, and report colors, read

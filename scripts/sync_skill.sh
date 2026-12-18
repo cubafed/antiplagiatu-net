@@ -15,6 +15,10 @@ CORE_SCRIPTS=(
   "verify_shcherbakov_style.py"
   "diff_guard.py"
   "export_article.py"
+  "doc_reader.py"
+  "semantics.py"
+  "blueprint_tools.py"
+  "run_engine.py"
 )
 
 echo "=== 1. Sync core scripts: PACK/scripts -> SKILL/scripts ==="

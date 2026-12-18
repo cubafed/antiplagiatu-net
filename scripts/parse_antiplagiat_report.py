@@ -420,10 +420,42 @@ def render_surgical_md(data) -> str:
     return "\n".join(lines) + "\n"
 
 
+def merge_reports(full_data: dict, ai_data: dict) -> dict:
+    """Объединяет полный отчёт и отдельный отчёт об ИИ-контенте.
+    Дедуплицирует по (source_line, text_prefix) с сохранением максимального приоритета P0 > P1 > SKIP."""
+    order = {"P0": 0, "P1": 1, "SKIP": 2}
+    merged = dict(full_data)
+    merged["merged_with"] = Path(ai_data["pdf"]).name
+    merged["suspicious_flag"] = bool(full_data.get("suspicious_flag") or ai_data.get("suspicious_flag"))
+    if not merged.get("ai_model_version") and ai_data.get("ai_model_version"):
+        merged["ai_model_version"] = ai_data["ai_model_version"]
+    metrics = dict(full_data.get("summary_metrics") or {})
+    for k, v in (ai_data.get("summary_metrics") or {}).items():
+        if k not in metrics:
+            metrics[k] = v
+    merged["summary_metrics"] = metrics
+
+    by_key = {}
+    for src_tag, frags in (("full", full_data.get("fragments", [])), ("ai", ai_data.get("fragments", []))):
+        for f in frags:
+            item = dict(f)
+            item["report_source"] = src_tag
+            key = f"L{item['source_line']}" if item.get("source_line") else "T:" + " ".join(_norm_token_list(item.get("text", ""))[:8])
+            prev = by_key.get(key)
+            if prev is None or order[item["priority"]] < order[prev["priority"]]:
+                by_key[key] = item
+    all_frags = sorted(by_key.values(), key=lambda f: (order[f["priority"]], f.get("source_line") or 999999, f["page"]))
+    merged["fragments"] = all_frags
+    merged["fragment_counts"] = dict(Counter(f["category"] for f in all_frags))
+    return merged
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Antiplagiat.ru Full PDF Report Parser v3.1")
+    ap = argparse.ArgumentParser(description="Antiplagiat.ru Full PDF Report Parser v4.0")
     ap.add_argument("pdf", type=Path, help="Path to exported Antiplagiat full PDF report")
+    ap.add_argument("--ai-pdf", type=Path, default=None, help="Optional separate AI-content PDF report to merge")
     ap.add_argument("--config", type=Path, default=None, help="Optional JSON file overriding HSV color rules")
+    ap.add_argument("--save-config", type=Path, default=None, help="Save active HSV color rules JSON")
     ap.add_argument("--source-md", type=Path, default=None, help="Optional source Markdown article for line-number mapping")
     ap.add_argument("--dump-colors", action="store_true", help="Print all highlight RGB/HSV colors for calibration")
     ap.add_argument("--out-md", type=Path, default=None, help="Write surgical_plan.md")
@@ -436,6 +468,9 @@ def main():
 
     try:
         data = parse_pdf(args.pdf, rules=rules, dump_colors=args.dump_colors, source_md=args.source_md)
+        if args.ai_pdf:
+            ai_data = parse_pdf(args.ai_pdf, rules=rules, dump_colors=args.dump_colors, source_md=args.source_md)
+            data = merge_reports(data, ai_data)
     except Exception as e:
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(2)
@@ -450,6 +485,11 @@ def main():
         print("\n--- COLOR HISTOGRAM (for --config calibration) ---")
         for row in data.get("color_histogram", []):
             print(f"  {row['hex']} | words={row['words']:4d} | hsv={row['hsv']} | guessed={row['guessed']} | sample='{row['sample_word']}'")
+
+    if args.save_config:
+        args.save_config.parent.mkdir(parents=True, exist_ok=True)
+        args.save_config.write_text(json.dumps(rules, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"Color config saved: {args.save_config}")
 
     if args.out_md:
         args.out_md.parent.mkdir(parents=True, exist_ok=True)

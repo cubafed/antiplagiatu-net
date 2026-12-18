@@ -38,8 +38,8 @@
    - **`SKIP` (НЕ трогать!):** жёлтый (самоцитирование), зелёный (корректное цитирование), **бледно-фиолетовый** (*слабые признаки ИИ*), синий/без заливки (оригинал).
    Сохраняй 100% цифр, дат, дословных цитат и ссылок `[1]–[N]`.
 
-### Команды двойного гейта v3.1 (запускать из корня `shcherbakov_transfer_pack/`)
-> Если установлено `.venv` с `pymorphy3` и `PyMuPDF` (см. `skills_ref/antiplagiat-ru-engine/requirements.txt`), используй `.venv/bin/python` (вместо `python3`). Без `.venv` гейт работает в fallback-режиме (surface-шинглы без лемматизации), а парсер PDF требует `PyMuPDF`.
+### Команды двойного гейта v4.0 (запускать из корня `shcherbakov_transfer_pack/`)
+> Единая точка входа — `scripts/run_engine.py` (`audit`, `repair --ai-pdf`, `diff`, `blueprint`, `download-model`). Если установлено `.venv` на Python 3.12+ с `pymorphy3`, `PyMuPDF`, `python-docx` и опциональным `fastembed` (см. `skills_ref/antiplagiat-ru-engine/requirements.txt`), используй `.venv/bin/python`. Без `.venv` гейт работает в fallback-режиме (surface-шинглы + Tier 1 TF-IDF без лемматизации).
 
 - Антиплагиат.ру гейт v3.1 (surface + лемматизация + учёт перестановок + эвристики Памятки ИИ, должен дать `PASS`):
   `python3 scripts/antiplagiat_pipeline.py article/article_shcherbakov_final.md --corpus corpus/shcherbakov_corpus_336p.docx --dossiers dossiers/fact_dossier.md dossiers/theory_dossier.md --baseline article/article_pre_humanize_backup.md --show-outline`
