@@ -175,12 +175,21 @@ def rect_overlap_ratio(word_rect, hl_rect):
     return (inter.width * inter.height) / w_area
 
 
-def _norm_tokens(text: str):
-    return set(re.findall(r"[а-яёa-z0-9]+", text.lower().replace("ё", "е")))
+def _dehyphenate(text: str) -> str:
+    return re.sub(r"[\u00ad\u2010\u2011-]\s*\n\s*", "", text)
 
 
-def map_fragments_to_source_md(fragments, source_md_path: Path, min_score: float = 0.40):
-    """Привязывает найденные PDF-фрагменты к ближайшей строке исходного Markdown-файла."""
+def _norm_token_list(text: str):
+    return re.findall(r"[а-яёa-z0-9]+", _dehyphenate(text).lower().replace("ё", "е"))
+
+
+def _bigrams(toks):
+    return {(toks[i], toks[i + 1]) for i in range(max(0, len(toks) - 1))}
+
+
+def map_fragments_to_source_md(fragments, source_md_path: Path, min_score: float = 0.35):
+    """Привязывает найденные PDF-фрагменты к ближайшей строке исходного Markdown-файла
+    (комбинация bigram-containment и token-containment с лёгким штрафом за разницу длины)."""
     if not source_md_path or not source_md_path.exists():
         return
     indexed = []
@@ -188,17 +197,22 @@ def map_fragments_to_source_md(fragments, source_md_path: Path, min_score: float
         s = raw.strip()
         if len(s) < 10 or s.startswith("#") or s.startswith("|") or s.startswith("---"):
             continue
-        toks = _norm_tokens(s)
-        if toks:
-            indexed.append((ln, toks))
+        tlist = _norm_token_list(s)
+        if tlist:
+            indexed.append((ln, set(tlist), _bigrams(tlist)))
     for frag in fragments:
-        ftoks = _norm_tokens(frag.get("text", ""))
-        if len(ftoks) < 3:
+        flist = _norm_token_list(frag.get("text", ""))
+        if len(flist) < 3:
             continue
+        ftoks = set(flist)
+        fbi = _bigrams(flist)
         best_ln = None
         best_score = 0.0
-        for ln, ltoks in indexed:
-            score = len(ftoks & ltoks) / len(ftoks)
+        for ln, ltoks, lbi in indexed:
+            t_cont = len(ftoks & ltoks) / max(1, len(ftoks))
+            t_jacc = len(ftoks & ltoks) / max(1, len(ftoks | ltoks))
+            b_cont = (len(fbi & lbi) / max(1, len(fbi))) if fbi else t_cont
+            score = 0.50 * b_cont + 0.35 * t_cont + 0.15 * t_jacc
             if score > best_score:
                 best_score = score
                 best_ln = ln
@@ -209,7 +223,11 @@ def map_fragments_to_source_md(fragments, source_md_path: Path, min_score: float
 
 
 def extract_summary_and_sources(doc):
-    head_text = "\n".join(doc[i].get_text("text") for i in range(min(3, len(doc)))).replace("\xa0", " ")
+    # Читаем до 10 первых страниц (в отчётах с 30+ источниками таблица уезжает за 3 стр.)
+    scan_pages = min(10, len(doc))
+    head_text = _dehyphenate(
+        "\n".join(doc[i].get_text("text") for i in range(scan_pages)).replace("\xa0", " ")
+    )
     metrics = {}
     for key, pat in SUMMARY_PATTERNS.items():
         m = pat.search(head_text)

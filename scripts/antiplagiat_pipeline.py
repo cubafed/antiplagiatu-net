@@ -118,12 +118,30 @@ HOMOGLYPH_MIX = re.compile(r"(?:[А-Яа-яЁё]+[A-Za-z]+[А-Яа-яЁё]*|[A-Z
 KNOWN_MIXED_TERMS = frozenset({"mBridge", "eNaira"})
 
 
-def read_docx_text(path: Path) -> str:
+def read_docx_text(path: Path, max_uncompressed_bytes: int = 50 * 1024 * 1024) -> str:
     with zipfile.ZipFile(path) as z:
+        total_size = sum(info.file_size for info in z.infolist())
+        if total_size > max_uncompressed_bytes:
+            raise ValueError(f"DOCX exceeds safe uncompressed limit ({total_size} bytes): {path}")
         xml_bytes = z.read("word/document.xml")
     root = ET.fromstring(xml_bytes)
-    texts = [el.text for el in root.iter() if el.tag.endswith("}t") and el.text]
-    return " ".join(texts)
+    paras = []
+    for p in root.iter():
+        if not p.tag.endswith("}p"):
+            continue
+        parts = []
+        for el in p.iter():
+            tag = el.tag.rsplit("}", 1)[-1]
+            if tag == "t" and el.text:
+                parts.append(el.text)
+            elif tag == "tab":
+                parts.append("\t")
+            elif tag in ("br", "cr"):
+                parts.append("\n")
+        line = "".join(parts).strip()
+        if line:
+            paras.append(line)
+    return "\n\n".join(paras)
 
 
 def tokenize(text: str):

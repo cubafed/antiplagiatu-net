@@ -87,4 +87,8 @@ graceful fallback to surface tokenization (pass `--no-lemma` to force it).
    - **`P0` (Edit first):** orange/red borrowings (`borrowing`) and bright-purple strong AI (`ai_strong` — the only AI tier counted in the final AI % under v.1.9.2).
    - **`P1` (Optional):** light-purple moderate AI (`ai_moderate` — excluded from final AI %, advisory only).
    - **`SKIP` (Do NOT touch):** pale-purple weak AI (`ai_weak`), green citations (`citation`), yellow self-citations (`self_citation` unless exceeding university quota), and clean text.
-4. Preserve 100% of numbers, dates, legal references, verbatim quotes, tables, and strict `[1]–[N]` citation order. Re-run Mode A to confirm **`PASS`**.
+4. Preserve 100% of numbers, dates, legal references, verbatim quotes, tables, and strict `[1]–[N]` citation order. Run `diff_guard.py` to verify no `SKIP`/clean paragraphs or figures were broken, then re-run Mode A to confirm **`PASS`**:
+   ```bash
+   python3 ~/.gemini/config/skills/antiplagiat-ru-engine/scripts/diff_guard.py \
+     <before.md> <after.md> --plan /tmp/surgical_plan.json
+   ```

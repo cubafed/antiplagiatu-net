@@ -181,7 +181,80 @@ class TestAntiplagiatEngineV3(unittest.TestCase):
             pr.map_fragments_to_source_md(frags, src)
             self.assertEqual(frags[0].get("source_line"), 5)
             self.assertEqual(frags[0].get("source_file"), "article.md")
-            self.assertGreaterEqual(frags[0].get("source_score", 0), 0.9)
+            self.assertGreaterEqual(frags[0].get("source_score", 0), 0.7)
+
+            # Биграммная дезамбигуация: короткий фрагмент не должен прилипнуть к длинной строке с разрозненными словами
+            src2 = tdp / "article2.md"
+            src2.write_text(
+                "Очень длинная строка где банк и цифровой и рубль и масса и доля и много других слов идут вразброс через запятые и предлоги.\n\n"
+                "Здесь точно указана цифровой рубль масса рядом в одном месте.\n",
+                encoding="utf-8",
+            )
+            f2 = [{"text": "цифровой рубль масса"}]
+            pr.map_fragments_to_source_md(f2, src2)
+            self.assertEqual(f2[0].get("source_line"), 3)
+
+    def test_v31_diff_guard_and_read_docx(self):
+        import diff_guard as dg
+        import json as _json
+        import zipfile as _zf
+
+        with tempfile.TemporaryDirectory() as td:
+            tdp = pathlib.Path(td)
+            before = tdp / "before.md"
+            after = tdp / "after.md"
+            plan = tdp / "plan.json"
+            before.write_text(
+                "# Заголовок\n\n"
+                "Чистый абзац с цифрой 42% и ссылкой [1].\n\n"
+                "Проблемный абзац содержит «длинную точную цитату из первоисточника» и число 98,5% [2].\n",
+                encoding="utf-8",
+            )
+            after.write_text(
+                "# Заголовок\n\n"
+                "Чистый абзац с цифрой 42% и ссылкой [1].\n\n"
+                "Переработанный абзац сохраняет «длинную точную цитату из первоисточника» и показатель 98,5% [2].\n",
+                encoding="utf-8",
+            )
+            plan.write_text(
+                _json.dumps({"fragments": [{"source_line": 5, "priority": "P0"}]}),
+                encoding="utf-8",
+            )
+            res = dg.run_diff_guard(before, after, plan)
+            self.assertEqual(res["status"], "CLEAN")
+            self.assertEqual(res["missing_numbers"], [])
+            self.assertEqual(res["missing_quotes"], [])
+            self.assertEqual(res["unintended_edits"], [])
+
+            # Повреждение цифры и правка чистого абзаца
+            after_bad = tdp / "after_bad.md"
+            after_bad.write_text(
+                "# Заголовок\n\n"
+                "Случайно поправили чистый абзац с 42% [1].\n\n"
+                "Переработанный абзац потерял число [2].\n",
+                encoding="utf-8",
+            )
+            res_bad = dg.run_diff_guard(before, after_bad, plan)
+            self.assertEqual(res_bad["status"], "FAIL")
+            self.assertIn("98,5%", res_bad["missing_numbers"])
+            self.assertEqual(len(res_bad["missing_quotes"]), 1)
+            self.assertEqual(len(res_bad["unintended_edits"]), 1)
+
+            # read_docx_text не рвёт слова на стыке <w:r>
+            dx = tdp / "sample.docx"
+            xml = (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body>'
+                '<w:p><w:r><w:t>циф</w:t></w:r><w:r><w:t>ровой</w:t></w:r><w:r><w:t> рубль</w:t></w:r></w:p>'
+                '<w:p><w:r><w:t>второй абзац</w:t></w:r></w:p>'
+                '</w:body></w:document>'
+            )
+            with _zf.ZipFile(dx, "w") as z:
+                z.writestr("word/document.xml", xml)
+            extracted = ap.read_docx_text(dx)
+            self.assertIn("цифровой рубль", extracted)
+            self.assertIn("\n\n", extracted)
 
 
 if __name__ == "__main__":
