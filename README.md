@@ -97,11 +97,12 @@ python scripts/test_engine_v4.py
 ```bash
 python scripts/run_engine.py audit article/article_v4_stablecoins.md \
   --corpus corpus/shcherbakov_corpus_336p.docx \
-  --dossiers dossiers/fact_dossier.md dossiers/theory_dossier.md dossiers/fresh_2026_disputes.md \
-  --baseline article/article_shcherbakov_final.md \
+  --dossiers dossiers/fact_dossier.md dossiers/theory_dossier.md dossiers/fresh_2026_disputes.md article/article_shcherbakov_final.md \
   --style shcherbakov \
-  --semantic tier1
+  --semantic auto
 ```
+
+Флаг `--baseline` нужен только при правке одной и той же статьи (он проверяет, не пропали ли старые цифры и даты), поэтому другую версию передают именно через `--dossiers`.
 
 Проверка JSON-чертежа и сборка аккуратной Markdown-версии плана:
 
