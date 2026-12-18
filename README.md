@@ -50,7 +50,6 @@ flowchart LR
 ```bash
 git clone https://github.com/cubafed/antiplagiatu-net.git
 cd antiplagiatu-net
-git checkout feat/v4.0-full
 
 python3.12 -m venv .venv
 source .venv/bin/activate
@@ -197,7 +196,7 @@ antiplagiatu-net/
 
 История разложена так, чтобы всегда можно было откатиться к стабильной версии движка:
 
-- `main` (`2cf16b1`, тег `v3.1`) содержит предыдущую стабильную ветку с `pymorphy3`, `reordered-6` и парсером PDF.
-- `feat/v4.0` (`31a01af`) хранит промежуточную сборку v4.0-lite с исправленным экспортом DOCX, `diff_guard.py` и `sync_skill.sh`.
-- `feat/v4.0-full` (`ecb35bd` и выше) включает полный движок v4.0 и декабрьскую статью `article_v4_stablecoins`.
+- `main` (тег `v4.0`) содержит актуальный полный движок v4.0, декабрьскую статью `article_v4_stablecoins` и эту документацию.
+- Тег `v3.1` (`2cf16b1`) сохраняет предыдущую стабильную версию с `pymorphy3`, `reordered-6` и парсером PDF для быстрого отката.
+- Ветка `feat/v4.0` (`31a01af`) хранит промежуточную сборку v4.0-lite с исправленным экспортом DOCX, `diff_guard.py` и `sync_skill.sh`.
 - Тег `v1.0` (`bc1c724`) фиксирует самую первую версию скрипта проверки.
