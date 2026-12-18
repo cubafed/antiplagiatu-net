@@ -38,21 +38,31 @@
    - **`SKIP` (НЕ трогать!):** жёлтый (самоцитирование), зелёный (корректное цитирование), **бледно-фиолетовый** (*слабые признаки ИИ*), синий/без заливки (оригинал).
    Сохраняй 100% цифр, дат, дословных цитат и ссылок `[1]–[N]`.
 
-### Команды двойного гейта v4.0 (запускать из корня `shcherbakov_transfer_pack/`)
-> Единая точка входа — `scripts/run_engine.py` (`audit`, `repair --ai-pdf`, `diff`, `blueprint`, `download-model`). Если установлено `.venv` на Python 3.12+ с `pymorphy3`, `PyMuPDF`, `python-docx` и опциональным `fastembed` (см. `skills_ref/antiplagiat-ru-engine/requirements.txt`), используй `.venv/bin/python`. Без `.venv` гейт работает в fallback-режиме (surface-шинглы + Tier 1 TF-IDF без лемматизации).
+### Команды двойного гейта v4.0 (запускать из корня репозитория)
+> Единая точка входа — `scripts/run_engine.py` (`audit`, `repair --ai-pdf`, `diff`, `blueprint`, `download-model`). Если установлено `.venv` на Python 3.10+ с `pymorphy3`, `PyMuPDF`, `python-docx` и `fastembed` (см. `skills_ref/antiplagiat-ru-engine/requirements.txt`), используй `.venv/bin/python`. Без `.venv` гейт работает в fallback-режиме (surface-шинглы + Tier 1 TF-IDF).
 
-- Антиплагиат.ру гейт v3.1 (surface + лемматизация + учёт перестановок + эвристики Памятки ИИ, должен дать `PASS`):
-  `python3 scripts/antiplagiat_pipeline.py article/article_shcherbakov_final.md --corpus corpus/shcherbakov_corpus_336p.docx --dossiers dossiers/fact_dossier.md dossiers/theory_dossier.md --baseline article/article_pre_humanize_backup.md --show-outline`
+- **Локальная ONNX-модель (Tier 2 семантика, `paraphrase-multilingual-MiniLM-L12-v2`, ~252 МБ):**
+  1. Сначала проверь кэш: `find ~/.cache/fastembed -name "*.onnx" 2>/dev/null`.
+  2. Если модель не скачана, загрузи её **один раз в обход локального прокси** (прокси IDE часто рвёт 252 МБ с Hugging Face):
+     ```bash
+     env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy -u ALL_PROXY -u all_proxy \
+         -u SSL_CERT_FILE -u CURL_CA_BUNDLE -u REQUESTS_CA_BUNDLE -u PIP_CERT \
+         HF_HUB_DOWNLOAD_TIMEOUT=60 \
+         python3 scripts/run_engine.py download-model
+     ```
+     Если нет сети или загрузка не прошла — не ретрай в цикле, переходи на `--semantic tier1` и дай пользователю команду для системного терминала. **Никогда** не добавляй `~/.cache/fastembed` в Git или ZIP.
+  3. **Как грамотно применять Tier 2:**
+     - Запускай `run_engine.py audit <article.md> --corpus corpus/shcherbakov_corpus_336p.docx --dossiers dossiers/fact_dossier.md dossiers/theory_dossier.md dossiers/fresh_2026_disputes.md --style shcherbakov --semantic auto --no-corpus-semantic` (на черновиках флаг `--no-corpus-semantic` экономит время — прогон ~4 сек; на финале можешь убрать его для полной сверки с 336-стр. корпусом).
+     - Чужие статьи и старые версии клади в `--dossiers`, а `--baseline` используй **только** для предыдущей правки *этой же* статьи (он проверяет 100% сохранность каждой цифры).
+     - Порог Tier 2 = `0.78`: совпадения **`0.78–0.84`** — проверяй глазами (часто это общая тема/библиография, термины не ломай); совпадения **`>= 0.85`** против одного досье/источника — реальный риск модуля перефразирований. **НЕ лечи синонимами** (модель их всё равно поймает!) — перестраивай абзац структурно: своди факты из 2–3 источников, меняй точку входа и добавляй собственный расчёт/сопоставление.
 - Разбор полного PDF-отчёта Антиплагиат.ру/ВУЗ → `surgical_plan.md` с привязкой к строкам `.md` (нужен `PyMuPDF`):
-  `python3 scripts/parse_antiplagiat_report.py report.pdf --source-md article/article_shcherbakov_final.md --out-md surgical_plan.md` *(для калибровки цветов добавь `--dump-colors`)*
-- Стилометрия Г. А. Щербакова (цель `95–100/100`):
-  `python3 scripts/verify_shcherbakov_style.py article/article_shcherbakov_final.md --corpus corpus/shcherbakov_corpus_336p.docx`
+  `python3 scripts/run_engine.py repair report.pdf --source-md article/article_v4_stablecoins.md --dump-colors --out-md surgical_plan.md` *(если есть отдельный PDF по ИИ — добавь `--ai-pdf ai_report.pdf`)*
 - Контроль правок (не тронуты ли `SKIP`-абзацы, цифры, цитаты и ссылки):
-  `python3 scripts/diff_guard.py before.md after.md --plan surgical_plan.json`
-- Самопроверка движка (unit-тесты):
-  `python3 scripts/test_engine_v3.py -v`
-- Пересборка PDF (Chrome) и Word DOCX (`python-docx`, с настоящими таблицами и стилями):
-  `~/.gemini/config/skills/antiplagiat-ru-engine/.venv/bin/python scripts/export_article.py`
+  `python3 scripts/run_engine.py diff before.md after.md --plan surgical_plan.json --strict`
+- Самопроверка движка (12 unit-тестов):
+  `python3 scripts/test_engine_v3.py && python3 scripts/test_engine_v4.py`
+- Пересборка PDF (Chrome, `hyphens: none`) и Word DOCX (`python-docx`, настоящие таблицы и стили):
+  `python3 scripts/export_article.py --src article/article_v4_stablecoins.md --docx article/article_v4_stablecoins.docx --pdf article/article_v4_stablecoins.pdf`
 - Синхронизация скриптов во все 3 копии + аудит приватности:
   `bash scripts/sync_skill.sh`
 
@@ -81,7 +91,7 @@
 
 ### 2. Плагины и инструменты
 - **Сторонние плагины / облачные MCP-коннекторы:** в проекте Г. А. Щербакова **не использовались** и **не требуются**.
-- **Базовые инструменты:** чтение/правка файлов, веб-поиск для верифицированных досье, Python 3.9+ (опциональные зависимости в `skills_ref/antiplagiat-ru-engine/requirements.txt`: `pymorphy3` для русской лемматизации в `antiplagiat_pipeline.py` и `PyMuPDF` для `parse_antiplagiat_report.py`; без них гейт работает в fallback-режиме на стандартной библиотеке), поддержка субагентов, Google Chrome Headless + `textutil` (для PDF/DOCX).
+- **Базовые инструменты:** чтение/правка файлов, веб-поиск для верифицированных досье, Python 3.10+ (зависимости в `skills_ref/antiplagiat-ru-engine/requirements.txt`: `pymorphy3`, `PyMuPDF`, `python-docx`, `fastembed`; без них гейт работает в fallback-режиме на стандартной библиотеке), поддержка субагентов, Google Chrome Headless (для PDF, `hyphens: none`).
 
 ---
 

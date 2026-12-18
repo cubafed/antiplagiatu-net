@@ -16,7 +16,7 @@ Honest academic quality, originality, and stylistic audit engine aligned with
 no zero-width characters, no hidden text, no synonymaizers) — the gate actively
 blocks all such tricks.
 
-Unified CLI (`scripts/run_engine.py`): `audit` (`.md`/`.docx`/`.pdf` + hidden-layer check + Tier 1 TF-IDF/EN↔RU anchors + optional Tier 2 `fastembed` E5 + `--style shcherbakov`), `repair` (1 or 2 PDFs via `--ai-pdf`, `--source-md`, `--dump-colors`, `--save-config`), `diff` (`diff_guard.py`), `blueprint` (`argument_blueprint.json` validator + Markdown renderer), and `download-model` (explicit one-time cache download to `~/.cache/fastembed`).
+Unified CLI (`scripts/run_engine.py`): `audit` (`.md`/`.docx`/`.pdf` + hidden-layer check + Tier 1 TF-IDF/EN↔RU anchors + optional Tier 2 `fastembed` MiniLM ONNX + `--style shcherbakov`), `repair` (1 or 2 PDFs via `--ai-pdf`, `--source-md`, `--dump-colors`, `--save-config`), `diff` (`diff_guard.py`), `blueprint` (`argument_blueprint.json` validator + Markdown renderer), and `download-model` (explicit one-time cache download to `~/.cache/fastembed`).
 
 For the full breakdown of Antiplagiat.ru modules, lemmatization, AI detector
 v.1.9.2 highlights, and report colors, read
@@ -25,21 +25,62 @@ v.1.9.2 highlights, and report colors, read
 ## Environment
 
 Use the skill's isolated virtual environment when running scripts (provides
-`pymorphy3` for Russian lemmatization and `PyMuPDF` for PDF report parsing):
+`pymorphy3` for Russian lemmatization, `PyMuPDF` for PDF report parsing,
+`python-docx` for Word export, and `fastembed` for Tier 2 ONNX semantics):
 
 ```bash
 ~/.gemini/config/skills/antiplagiat-ru-engine/.venv/bin/python
 ```
 
-If `.venv` is absent, set it up once (never use global `pip install`):
+If `.venv` is absent, set it up once on Python 3.10+ (never use global `pip install`):
 
 ```bash
-python3 -m venv ~/.gemini/config/skills/antiplagiat-ru-engine/.venv
+python3.12 -m venv ~/.gemini/config/skills/antiplagiat-ru-engine/.venv
 ~/.gemini/config/skills/antiplagiat-ru-engine/.venv/bin/pip install -r ~/.gemini/config/skills/antiplagiat-ru-engine/requirements.txt
 ```
 
 `antiplagiat_pipeline.py` also runs on plain Python 3.9+ without `.venv` via a
 graceful fallback to surface tokenization (pass `--no-lemma` to force it).
+
+## Local ONNX Model (Tier 2 Semantic Paraphrase Check)
+
+Tier 2 uses `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (~252 MB, CPU ONNX via `fastembed`) to catch semantic and cross-lingual (EN↔RU) paraphrases that word-level shingles miss.
+
+### 1. Check cache and download once (bypassing local MITM proxies)
+
+1. First check whether the model is already cached:
+   ```bash
+   find ~/.cache/fastembed -name "*.onnx" 2>/dev/null
+   ```
+2. If empty, download it **once** bypassing local proxy variables (IDE/corporate MITM proxies often break 250 MB downloads from Hugging Face):
+   ```bash
+   env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy -u ALL_PROXY -u all_proxy \
+       -u SSL_CERT_FILE -u CURL_CA_BUNDLE -u REQUESTS_CA_BUNDLE -u PIP_CERT \
+       HF_HUB_DOWNLOAD_TIMEOUT=60 \
+       ~/.gemini/config/skills/antiplagiat-ru-engine/.venv/bin/python \
+       ~/.gemini/config/skills/antiplagiat-ru-engine/scripts/run_engine.py download-model
+   ```
+3. **Never retry in a loop** if offline or blocked — fall back cleanly to `--semantic tier1` and give the user the one-line command to run in their system terminal.
+4. **Never copy, commit, or zip `~/.cache/fastembed`** into a repo or transfer archive.
+
+### 2. How to use Tier 2 properly
+
+- **Run via unified CLI (offline by default, `local_files_only=True`):**
+  ```bash
+  ~/.gemini/config/skills/antiplagiat-ru-engine/.venv/bin/python \
+    scripts/run_engine.py audit <article.md> \
+    --corpus corpus/shcherbakov_corpus_336p.docx \
+    --dossiers dossiers/fact_dossier.md dossiers/theory_dossier.md \
+    --style shcherbakov \
+    --semantic auto \
+    --no-corpus-semantic
+  ```
+- **Speed rule:** pass `--no-corpus-semantic` during iterative drafting (~4s against dossiers); omit it only on the final pass if you also want semantic comparison against the full 336-page corpus (embeddings are cached on disk by file hash after the first run).
+- **`--dossiers` vs `--baseline`:** put *other* articles or reference dossiers in `--dossiers`. Use `--baseline` **only** for an earlier draft of the *same* article (it enforces strict preservation of every number and date).
+- **How to interpret Tier 2 cosine scores (default threshold `0.78`):**
+  - `0.78–0.84`: advisory — often shared topic, bibliography, or standard definitions. Inspect before touching; do not break terminology.
+  - `>= 0.85` against a dossier or single source: high paraphrase-module risk. **Never fix with synonym swaps** (MiniLM and Antiplagiat's paraphrase module catch synonyms). Fix by **restructuring the paragraph** — combine facts from 2–3 sources, change the entry point, or add an original calculation/comparison.
+- **Remember the blind spot:** local Tier 2 only sees files you pass in `--corpus`/`--dossiers`, never eLIBRARY, РГБ, or Интернет Плюс. Always verify the final DOCX on real `antiplagiat.ru` / `antiplagiat.vuz`.
 
 ## Mode A — Pre-Submission Audit (Before Uploading to Antiplagiat)
 
